@@ -352,6 +352,7 @@ table.ctbl .mv{display:flex;gap:2px}
 .rp-top.c .lgrow{grid-column:1/-1;display:flex;justify-content:center;gap:22px;align-items:center;padding-bottom:6px}
 .rp-top.c .ttl{text-align:center}
 .rp-top.l{grid-template-columns:auto 1fr auto}
+.rp .blk[data-brk]{break-before:page;page-break-before:always}
 .rp-cover{position:relative;display:flex;flex-direction:column;justify-content:space-between;background:#fff;border:1px solid var(--rp-line);border-radius:8px;overflow:hidden;break-after:page;page-break-after:always}
 .rp-cover .cimg{height:58%;background-size:cover;background-position:center;background-color:var(--rp-soft)}
 .rp-cover .cbar{height:8px;background:var(--rp-a)}
@@ -717,7 +718,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 "use strict";
 const SEED = /*__SEED__*/null;
 const VIEWER = /*__VIEWER__*/null;
-const APP_VER = '174';
+const APP_VER = '175';
 // نسخة من نص البرنامج وواجهته كما هي عند التحميل، لإنشاء «نسخة العرض فقط»
 const SELF=(()=>{ try{ const cur=document.currentScript; const g=id=>document.getElementById(id)?.outerHTML||'';
   return {css:document.getElementById('mainCss')?.textContent||'', rcss:document.getElementById('reportCss')?.textContent||'', fcss:document.getElementById('fontEmb')?.textContent||'',
@@ -1039,6 +1040,9 @@ function pairGroups(list,min){
 }
 function staffLabel(k){ const g=staffIndex().get(k); return g?`${g.full||g.first} · ${g.center}`:k; }
 function callerIndex(){ const cv=(typeof DATA_V!=='undefined'?DATA_V:0)+'|'+RECS.length+'|'+JSON.stringify(RPT); if(callerIdx&&callerIdx._v===cv) return callerIdx; const m=new Map(); RECS.forEach(r=>{ const k=callerKey(r); if(!k) return; if(!m.has(k)) m.set(k,[]); m.get(k).push(r); }); m._v=cv; return callerIdx=m; }
+// v175: فهرس المتصلين يُبنى على دفعات (نفس نتيجة callerIndex)
+function callerWarm(){ const cv=(typeof DATA_V!=='undefined'?DATA_V:0)+'|'+RECS.length+'|'+JSON.stringify(RPT); if(callerIdx&&callerIdx._v===cv) return Promise.resolve(callerIdx);
+  const m=new Map(), R=RECS; return chunkEach(R,r=>{ const k=callerKey(r); if(!k) return; let g=m.get(k); if(!g){ g=[]; m.set(k,g); } g.push(r); }).then(()=>{ const cv2=(typeof DATA_V!=='undefined'?DATA_V:0)+'|'+RECS.length+'|'+JSON.stringify(RPT); if(R===RECS&&cv2===cv&&!(callerIdx&&callerIdx._v===cv)){ m._v=cv; callerIdx=m; } return callerIdx; }); }
 function repeatGroups(list,min){ const m=new Map(); list.forEach(r=>{ const k=callerKey(r); if(!k) return; if(!m.has(k)) m.set(k,[]); m.get(k).push(r); }); return [...m.entries()].filter(([,g])=>g.length>=min).map(([k,g])=>{ g.sort((a,b)=>String(a.date).localeCompare(String(b.date))); const top=(f)=>{ const c=countBy(g,f)[0]; return c?c[0]:''; }; return {k,g,n:g.length,name:g.find(r=>r.caller)?.caller||'',nid:g.find(r=>r.nid)?.nid||'',centers:countBy(g,'center'),sub:top(active('sub')?'sub':'main'),first:g[0].date,last:g[g.length-1].date}; }).sort((a,b)=>b.n-a.n||String(b.last).localeCompare(String(a.last))); }
 function callerLabel(k){ const g=callerIndex().get(k); const r=g&&(g.find(x=>x.caller)||g[0]); return r ? (r.caller||r.nid||k) : k.slice(3); }
 function findByNo(no,exceptId){ const k=keyNo(no); if(!k) return null; return RECS.find(x=>keyNo(x.no)===k && x.id!==exceptId)||null; }
@@ -1723,7 +1727,7 @@ const total = list => list.length;
 function renderAll(){ apply(); renderFilters(); renderAlerts(); renderInfo(); const v=APPLY_VER; setTimeout(()=>{ if(v===APPLY_VER) renderSummary(); setTimeout(()=>{ if(v===APPLY_VER) renderView(); setTimeout(applyFolds,0); },0); },0); } // v173: الملخص ثم الجدول في مهام مستقلة
 let WARM_T=0;
 function warmIdle(){ clearTimeout(WARM_T); WARM_T=setTimeout(()=>{ const idle=f=>window.requestIdleCallback?requestIdleCallback(f,{timeout:2500}):setTimeout(f,50);
-  const jobs=[()=>logIdx(),()=>mvIdx(),()=>chunkEach(RECS,r=>callerKey(r)).then(()=>callerIndex()),()=>kwWarm(),()=>roKeys(),()=>clWarm().then(()=>new Promise(r=>idle(()=>{ try{ clinicIndex(); }catch(e){} r(); }))),()=>stWarm().then(()=>new Promise(r=>idle(()=>{ try{ staffIndex(); }catch(e){} r(); }))),()=>{ if(DUR&&DUR.on!==false) filtered.slice(0,6000).forEach(r=>durInfo(r)); }];
+  const jobs=[()=>logIdx(),()=>mvIdx(),()=>callerWarm(),()=>kwWarm(),()=>roKeys(),()=>clWarm().then(()=>new Promise(r=>idle(()=>{ try{ clinicIndex(); }catch(e){} r(); }))),()=>stWarm().then(()=>new Promise(r=>idle(()=>{ try{ staffIndex(); }catch(e){} r(); }))),()=>{ if(DUR&&DUR.on!==false) filtered.slice(0,6000).forEach(r=>durInfo(r)); }];
   const next=i=>{ if(i>=jobs.length) return; idle(()=>{ let p; try{ p=jobs[i](); }catch(e){} if(p&&p.then) p.then(()=>next(i+1),()=>next(i+1)); else next(i+1); }); }; next(0); },900); }
 function refresh(keepPage){ clearTimeout(SUM_T); warmIdle(); if(!keepPage) page=0; setTimeout(renderBackupBanner,0); setTimeout(()=>{ try{ renderMvBanner(); }catch(e){} },0); apply(); renderFilters(); renderAlerts(); renderSummary(); renderView(); renderInfo(); }
 function flagNote(list){ const idx=kwIndex(); const n=list.filter(r=>idx.has(r.id)).length; return n?` · ${fmt(n)} منها فيها كلمات حساسة`:''; }
@@ -2411,7 +2415,7 @@ function rptTable(list,label,tot,limit){
 let RPT_VM={dur:'n',sla:'pct'};
 function rptDurTable(arr,lab,list,limit,key){ key=key||'center'; const L=durLabels(), m=new Map(), sk=slaKey(), SL=RPT_VM.sla&&sk?RPT_VM.sla:'', DV=RPT_VM.dur||'n';
   list.forEach(r=>{ const c=r[key]||''; let o=m.get(c); if(!o){ o={g:0,o:0,r:0,i:0,x:0}; m.set(c,o); } const d=durInfo(r); if(d.st!=='none') o[d.lvl]++; if(SL){ const s=slaState(r,sk); if(s==='in') o.i++; else if(s==='out') o.x++; } });
-  const C={g:'#22A06B',o:'#E8890C',r:'#E5484D',i:'#15803D',x:'#B91C1C'}; const HD=hasDur(list);
+  const C={g:'#22A06B',o:'#E8890C',r:'#E5484D',i:'#15803D',x:'#B91C1C'}; const HD=DV!=='off'&&hasDur(list);
   const pc=(a,b)=>b?pctF(a*100/b,0)+'%':'–';
   const val=(n,base,mode)=>mode==='pct'?pc(n,base):mode==='both'?(n?`${fmt(n)} <small style="opacity:.75;font-weight:600">(${pc(n,base)})</small>`:'–'):(n?fmt(n):'–');
   const cell=(o,l)=>{ const bd=o.g+o.o+o.r, bs=o.i+o.x; const isS=l==='i'||l==='x'; return `<td class="n" style="color:${C[l]};font-weight:700;white-space:nowrap">${val(o[l],isS?bs:bd,isS?SL:DV)}</td>`; };
@@ -2422,7 +2426,7 @@ function rptDurTable(arr,lab,list,limit,key){ key=key||'center'; const L=durLabe
   const th=(l,tx)=>`<th style="text-align:center;background:${C[l]};color:#fff;border-radius:6px 6px 0 0;white-space:nowrap;padding:4px 8px">${esc(tx)}</th>`;
   const sfx=(mode)=>mode==='pct'?' %':'';
   return `<table class="rpt"><thead><tr><th></th><th>${lab}</th><th style="text-align:center">العدد</th>${HD?th('g',L.g+sfx(DV))+th('o',L.o+sfx(DV))+th('r',L.r+sfx(DV)):''}${SL?th('i','داخل مستوى الخدمة'+sfx(SL))+th('x','خارج مستوى الخدمة'+sfx(SL)):''}</tr></thead><tbody>${rows||`<tr><td colspan="${3+(HD?3:0)+(SL?2:0)}">لا توجد بيانات</td></tr>`}</tbody></table>`; }
-const rptDT=list=>hasDur(list)||!!(RPT_VM.sla&&slaKey()&&list.some(r=>slaState(r)));
+const rptDT=list=>(RPT_VM.dur!=='off'&&hasDur(list))||!!(RPT_VM.sla&&slaKey()&&list.some(r=>slaState(r)));
 const hasDur=list=>{ try{ return list.some(r=>durInfo(r).st!=='none'); }catch(e){ return false; } };
 // قائمة البلاغات في التقرير: تجميع (قطاع/مركز/تصنيف) + ترتيب + مدة ملونة
 const LGRP_OPTS=[['','بدون'],['sector','القطاع'],['center','المركز الصحي'],['main','التصنيف الرئيسي'],['sub','التصنيف الفرعي']];
@@ -2476,11 +2480,13 @@ function reportFoot(tot,o,st,range){
   return `<div class="rp-foot" style="${hfCss(H,11)}${H.line?'':'border-top:0;'}"><span>${R}</span><span>${L}</span></div>`;
 }
 // قائمة الأقسام بصدق: التصنيف الرئيسي والفرعي منفصلان، وما لا يمكن ظهوره يُعطَّل مع السبب
-function secItems(){ return [['daily','عدد البلاغات (الخط الزمني)',''],['center','حسب المركز الصحي',''],['cdur','↳ مدة الإغلاق (24 / 48 / أكثر من 48) في جداول المركز والقطاع والتصنيف',''],
+function secItems(){ return [['daily','عدد البلاغات (الخط الزمني)',''],['center','حسب المركز الصحي',''],['cdur','↳ أعمدة المدة ومستوى الخدمة في جداول المركز والقطاع والتصنيف',''],
   ['cm','حسب '+label('main'),active('main')?'':'العمود غير مفعّل'],['cs','حسب '+short('sub'),active('sub')?'':'العمود غير مفعّل'],
   ['sector','حسب القطاع',active('sector')?'':'العمود غير مفعّل'],['callers','المتصلون الأكثر تكراراً',(active('caller')||active('nid'))?'':'لا يوجد عمود للمتصل'],
   ['roNote','تنويه «المعاد فتحها ↺» في الصفحة الأولى',''],['staff','الموظفون المذكورون',''],['clinics','العيادات المذكورة','']]; }
 const secOn=(sec,k)=>k==='roNote'?sec.roNote!==0:k==='cdur'?sec.cdur!==0:k==='cm'?!!(sec.cats&&sec.cm!==0):k==='cs'?!!(sec.cats&&sec.cs!==0):!!sec[k];
+const splitSecOf=o=>({kpi:1,daily:1,tbl:1,staff:0,clinics:0,list:0,...((o&&o.splitSec)||{})});
+const SPLIT_L={center:'مركز',sector:'قطاع',sub:'تصنيف فرعي',main:'تصنيف رئيسي'};
 function secSet(sec,k,on){ if(k==='cm'||k==='cs'){ const cm=k==='cm'?on:secOn(sec,'cm'), cs=k==='cs'?on:secOn(sec,'cs'); sec.cm=cm?1:0; sec.cs=cs?1:0; sec.cats=cm||cs?1:0; } else sec[k]=on?1:0; }
 const SIMPLE_OK=['daily','center','cdur','cm','cs','roNote'];
 const SIMPLE_NOTE='في التقرير البسيط (صفحة واحدة) تعمل فقط: الخط الزمني والمركز الصحي والتصنيفات، وعدد الصفوف من «أعلى 5 / 10 / 20». البقية للتقرير الشامل.';
@@ -2516,7 +2522,7 @@ function buildReport(list,opts){
     <div class="rp-band"></div>
     ${opts.showFilters&&fd.length?`<div class="rp-filters">${fd.map(([a,v])=>`<span>${esc(a)}: <b>${esc(v)}</b></span>`).join('')}</div>`:''}${(opts.cond||[]).length&&condText(opts.cond)?`<div class="rp-filters"><span>يشمل: <b>${esc(condText(opts.cond))}</b></span></div>`:''}
     ${opts.sec.kpi?(()=>{ const K=kpiValues(list,Array.isArray(opts.kpis)?opts.kpis:DEF_PRINT.kpis); return K.length?`<div class="rp-kpis" style="--kc:${Math.min(K.length,4)}">${K.map(([l,v,sx])=>`<div class="rp-kpi"><div class="l">${esc(l)}</div><div class="v${typeof v==='number'?'':' t'}">${typeof v==='number'?fmt(v):esc(v)}</div><div class="s">${esc(sx||'')}</div></div>`).join('')}</div>`:''; })():''}</div>`;
-  { const NT=notesOf(ST), box=t=>`<div style="border:1px solid #F0C27A;border-inline-start:4px solid #E8890C;background:#FFF8EC;border-radius:8px;padding:8px 12px;margin-bottom:6px;font-size:calc(12.5px*var(--rp-k,1));line-height:1.8;color:#3d2f12"><b style="color:#B7650B">تنويه:</b> ${t}</div>`; const out=[];
+  if(!opts._sub){ const NT=notesOf(ST), box=t=>`<div style="border:1px solid #F0C27A;border-inline-start:4px solid #E8890C;background:#FFF8EC;border-radius:8px;padding:8px 12px;margin-bottom:6px;font-size:calc(12.5px*var(--rp-k,1));line-height:1.8;color:#3d2f12"><b style="color:#B7650B">تنويه:</b> ${t}</div>`; const out=[];
     if(RON){ let n=0; try{ list.forEach(r=>{ if(durInfo(r).ro) n++; }); }catch(e){}
       if(n) out.push(NT.roT?esc(NT.roT).replace(/\{العدد\}/g,fmt(n)).replace(/\n/g,'<br>'):roNoteHtml(n,LISTON)); }
     (NT.list||[]).forEach(x=>{ if(x&&x.on!==0&&String(x.t||'').trim()) out.push(esc(String(x.t).trim()).replace(/\n/g,'<br>')); });
@@ -2569,6 +2575,18 @@ function buildReport(list,opts){
       h+=`<div class="blk">${i===0?`<div class="rp-sec"><h4>قائمة البلاغات<small>${fmt(list.length)} بلاغ${G?' · مجمّعة حسب '+esc({sector:'القطاع',center:'المركز',main:label('main'),sub:short('sub')}[G]):''}</small></h4></div><div style="height:8px"></div>`:''}<table class="rpl">${head}<tbody>${part.map(x=>x.g?x.g:`<tr><td>${x.i+1}</td>${cols.map(k=>cell(x.r,k)).join('')}</tr>`).join('')}</tbody></table></div>`;
     }
   }
+  // v175: تقسيم التقرير — الصفحة الأولى عامة ثم صفحة مستقلة لكل مركز/قطاع/تصنيف
+  if(opts.split&&!opts._sub&&(opts.split==='center'||active(opts.split))){ const SK=opts.split, PS=splitSecOf(opts);
+    let vals=countBy(list,SK).filter(x=>x[0]); if(opts.splitOrd==='abc') vals=vals.slice().sort((a,b)=>String(a[0]).localeCompare(String(b[0]),'ar'));
+    const MAXP=120, more=vals.length-MAXP; if(more>0) vals=vals.slice(0,MAXP);
+    const catOn=active('sub')?{cs:1,cm:0}:{cm:1,cs:0};
+    const sec={kpi:PS.kpi?1:0,daily:PS.daily?1:0,center:0,cats:0,cm:0,cs:0,sector:0,callers:0,staff:PS.staff?1:0,clinics:PS.clinics?1:0,cdur:(opts.sec||{}).cdur,roNote:0};
+    if(PS.tbl){ if(SK==='center'){ sec.cats=1; Object.assign(sec,catOn); } else if(SK==='sector'){ sec.center=1; sec.cats=1; Object.assign(sec,catOn); } else sec.center=1; }
+    const by=new Map(); list.forEach(r=>{ const v=r[SK]; if(!v) return; let a=by.get(v); if(!a){ a=[]; by.set(v,a); } a.push(r); });
+    const DROP={center:['centers','topCenter','sectors'],sector:['sectors'],sub:['topCat'],main:['topCat']}[SK]||[], subK=(Array.isArray(opts.kpis)?opts.kpis:DEF_PRINT.kpis).filter(k=>!DROP.includes(k)&&String(k).split('|')[1]!==SK&&!(SK==='center'&&String(k).split('|')[1]==='sector'));
+    vals.forEach(([v])=>{ const sub=buildReport(by.get(v)||[],{...opts,_sub:1,split:'',kind:'full',cond:[],cols:[],title:v,sec,kpis:subK,list:!!PS.list,showFilters:0,style:{...ST0,cover:{...(ST0.cover||{}),on:0}}});
+      [...sub.children].filter(b=>b.classList.contains('blk')&&!b.dataset.foot).forEach((b,i)=>{ if(i===0) b.dataset.brk='1'; b.dataset.pg=v; h+=b.outerHTML; }); });
+    if(more>0) h+=`<div class="blk"><p style="color:#6b7a77;font-size:12px">عُرضت أول ${fmt(MAXP)} صفحة فقط من ${fmt(MAXP+more)}. اختر مجموعة أصغر من «البلاغات التي يشملها التقرير».</p></div>`; }
   h+=`<div class="blk" data-foot="1">${reportFoot(tot,opts,ST,range)}</div>`;
   el.innerHTML=h; return el;
 }
@@ -4520,13 +4538,18 @@ const condText=cond=>(cond||[]).filter(c=>c&&c.k&&(c.v||[]).length).map(c=>`${la
 const RTPL_KEY='r937-rtpl-v1', RTSEL_KEY='r937-rtsel-v1';
 let RTPL=(()=>{ try{ const v=JSON.parse(localStorage.getItem(RTPL_KEY)||'[]'); return Array.isArray(v)?v:[]; }catch(e){ return []; } })();
 const saveRTPL=()=>{ try{ localStorage.setItem(RTPL_KEY,JSON.stringify(RTPL)); }catch(e){} };
-const SPEC_KEYS=['durVal','slaCol','tblOne','listGrp','listSort','secSeq','ordC','ordS','secOrd','kind','sChart','sTop','sTime','title','orient','paper','margin','top','list','pii','sec','kpis','cols','listCols','showFilters','fltOff','font','cond'];
+const SPEC_KEYS=['split','splitSec','splitOrd','durVal','slaCol','tblOne','listGrp','listSort','secSeq','ordC','ordS','secOrd','kind','sChart','sTop','sTime','title','orient','paper','margin','top','list','pii','sec','kpis','cols','listCols','showFilters','fltOff','font','cond'];
 // إعدادات تقرير كاملة: الافتراضي (PRINT) أو نموذج محفوظ
 function specOf(id){ const t=RTPL.find(x=>x.id===id); const base={...PRINT,sec:{...PRINT.sec}}; if(!t) return base;
   const o={...base}; SPEC_KEYS.forEach(k=>{ if(t[k]!==undefined) o[k]=JSON.parse(JSON.stringify(t[k])); }); o.sec={...DEF_PRINT.sec,...(t.sec||{})}; o.tpl=t.id; o.tplName=t.name; return o; }
 const rtSel=()=>{ try{ const v=localStorage.getItem(RTSEL_KEY)||''; return RTPL.some(x=>x.id===v)?v:''; }catch(e){ return ''; } };
 const setRtSel=v=>{ try{ localStorage.setItem(RTSEL_KEY,v||''); }catch(e){} };
 
+// v175: نموذج جاهز «مجموعة مراكز — صفحة لكل مركز» يُضاف مرة واحدة
+function rtplSeed175(){ try{ if(localStorage.getItem('r937-rtpl-seed175')) return; localStorage.setItem('r937-rtpl-seed175','1'); if(RTPL.some(x=>x.split==='center')) return;
+  const t={id:uid(),name:'مجموعة مراكز — صفحة لكل مركز',pin:1,...JSON.parse(JSON.stringify(specOf(''))),cond:[{k:'center',v:[]}],kind:'full',split:'center',splitSec:{kpi:1,daily:1,tbl:1,staff:0,clinics:0,list:0},splitOrd:'n',durVal:'off',slaCol:'both',list:false,title:'تقرير مجموعة مراكز'};
+  delete t.fmt; delete t.tpl; delete t.tplName; t.sec={...t.sec}; ['daily','center','cdur'].forEach(k=>secSet(t.sec,k,true)); secSet(t.sec,active('sub')?'cs':'cm',true);
+  RTPL.push(t); saveRTPL(); }catch(e){ console.error(e); } }
 function rtplEditor(id,after){
   const isDef=!id||id==='__def'; const src=isDef?{...PRINT,sec:{...PRINT.sec}}:RTPL.find(x=>x.id===id); if(!src) return;
   const d=JSON.parse(JSON.stringify({...specOf(isDef?'':id),...(isDef?{}:{name:src.name,pin:src.pin})}));
@@ -4561,9 +4584,9 @@ function rtplEditor(id,after){
       <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:8px"><span class="hint">من عمود:</span><select class="inp" id="teKc" style="width:auto">${opt(RC(),'sub')}</select><select class="inp" id="teKm" style="width:auto">${opt(Object.entries(KPI_MODES),'top')}</select><select class="inp" id="teKv" style="width:auto;max-width:220px"></select><button type="button" class="btn sm" id="teKcAdd">إضافة</button></div></div>
     <div class="pcard"><h4>الأقسام والجداول</h4>${secChecks(d.sec,'data-tesec',d.kind==='simple')}
       <label style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" id="teTblOne" ${d.tblOne!==0?'checked':''}> <b>جداول القطاع والمركز والتصنيف في صفحة واحدة</b></label>
-      <div style="display:grid;gap:6px;margin-top:10px"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b style="min-width:150px">أعمدة المدة (24/48/أكثر):</b><div class="seg">${[['n','العدد'],['pct','النسبة'],['both','العدد والنسبة']].map(([v,l])=>`<label><input type="radio" name="teDurVal" value="${v}" ${(d.durVal||'n')===v?'checked':''}><span>${l}</span></label>`).join('')}</div></div>
+      <div style="display:grid;gap:6px;margin-top:10px"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b style="min-width:150px">أعمدة المدة (24/48/أكثر):</b><div class="seg">${[['off','بدون'],['n','العدد'],['pct','النسبة'],['both','العدد والنسبة']].map(([v,l])=>`<label><input type="radio" name="teDurVal" value="${v}" ${(d.durVal||'n')===v?'checked':''}><span>${l}</span></label>`).join('')}</div></div>
         <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b style="min-width:150px">داخل/خارج مستوى الخدمة:</b><div class="seg">${[['','بدون'],['n','العدد'],['pct','النسبة'],['both','العدد والنسبة']].map(([v,l])=>`<label><input type="radio" name="teSlaCol" value="${v}" ${(d.slaCol===undefined?'pct':d.slaCol)===v?'checked':''}><span>${l}</span></label>`).join('')}</div>${slaKey()?'':'<span class="hint">لا يوجد عمود «مستوى الخدمة» في بياناتك</span>'}</div>
-        <span class="hint">تظهر في جداول القطاع والمركز والتصنيف عند تفعيل أعمدة المدة. النسبة من البلاغات التي لها قيمة في كل عمود.</span></div>
+        <span class="hint">تظهر في جداول القطاع والمركز والتصنيف عند تفعيل «↳ أعمدة المدة ومستوى الخدمة» في القائمة أعلاه. اختر «بدون» لأعمدة المدة ليبقى داخل/خارج مستوى الخدمة وحدهما. النسبة من البلاغات التي لها قيمة في كل عمود.</span></div>
       <p class="hint" style="margin:2px 0 0">تُجمع الجداول الثلاثة في صفحة واحدة بصفوف مضغوطة، وتُصغَّر قليلاً إن لزم لتتسع. الأنسب مع «أعلى 10».</p>
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px"><b>ترتيب جدول المركز</b>${seg('teOrdC',[['desc','الأكثر أولاً'],['asc','الأقل أولاً'],['name','أبجدي']],d.ordC||'desc')}</div>
       ${active('sector')?`<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px"><b>ترتيب جدول القطاع</b>${seg('teOrdS',[['desc','الأكثر أولاً'],['asc','الأقل أولاً'],['name','أبجدي'],['custom','ترتيبي (يدوي)']],d.ordS||'desc')}</div>
@@ -4574,6 +4597,12 @@ function rtplEditor(id,after){
       <p class="hint">جداول إضافية «حسب عمود» (بالترتيب):</p>
       <div style="display:grid;gap:4px">${d.cols.map((k,i)=>`<div style="display:flex;gap:6px;align-items:center;border:1px solid var(--line);border-radius:8px;padding:4px 8px"><b style="flex:1">حسب ${esc(label(k))}</b>${mv(i,'c')}<button type="button" class="btn sm ghost danger" data-cdel="${i}">✕</button></div>`).join('')}</div>
       <div style="display:flex;gap:6px;margin-top:6px"><select class="inp" id="teCc" style="width:auto">${opt(RC().filter(([k])=>!d.cols.includes(k)),'')}</select><button type="button" class="btn sm" id="teCcAdd">إضافة جدول</button></div></div>
+    <div class="pcard"><h4>تقسيم التقرير</h4>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">${seg('teSplit',[['','بدون'],['center','صفحة لكل مركز'],...(active('sector')?[['sector','لكل قطاع']]:[]),...(active('sub')?[['sub','لكل تصنيف فرعي']]:[]),...(active('main')?[['main','لكل تصنيف رئيسي']]:[])],d.split||'')}</div>
+      ${d.split?(()=>{ const PS=splitSecOf(d), TL=d.split==='center'?(active('sub')?'التصنيفات الفرعية':'التصنيفات')+' (مع داخل/خارج الخدمة حسب إعداد الجداول)':d.split==='sector'?'جدول المراكز والتصنيفات':'جدول المراكز';
+        return `<p class="hint" style="margin:8px 0">الصفحة الأولى إحصائية عامة بالأقسام المختارة في «الأقسام والجداول»، ثم صفحة مستقلة لكل ${SPLIT_L[d.split]} في بلاغات التقرير. لتقرير مجموعة مراكز محددة أضف شرط «المركز الصحي» في «البلاغات التي يشملها التقرير» واختر المراكز.</p>
+        <b>يظهر في صفحة كل ${SPLIT_L[d.split]}:</b><div class="checks" style="margin-top:4px">${[['kpi','بطاقات المؤشرات'],['daily','الخط الزمني'],['tbl',TL],['staff','الموظفون المذكورون'],['clinics','العيادات المذكورة'],['list','قائمة البلاغات']].map(([k,l])=>`<label><input type="checkbox" data-tess="${k}" ${PS[k]?'checked':''}> ${esc(l)}</label>`).join('')}</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px"><b>ترتيب الصفحات</b>${seg('teSplitOrd',[['n','الأكثر بلاغات أولاً'],['abc','أبجدي']],d.splitOrd||'n')}</div>`; })():''}</div>
     <div class="pcard"><h4>قائمة البلاغات التفصيلية</h4>
       <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="teList" ${d.list?'checked':''}> إظهار القائمة</label>
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px"><b>تجميع القائمة حسب</b>${seg('teLGrp',LGRP_OPTS.filter(([k])=>!k||k==='center'||active(k)),d.listGrp||'')}</div>
@@ -4600,7 +4629,7 @@ function rtplEditor(id,after){
       s.addEventListener('input',e=>{ const t=e.target; if(t.id==='teName') d.name=t.value; if(t.id==='teTitle') d.title=t.value; if(t.id==='teFc'){ d.font.color=t.value; }
         if(t.id==='teCq'){ condQ=t.value; clearTimeout(s._q); s._q=setTimeout(re,250); } });
       s.addEventListener('change',e=>{ const t=e.target;
-        if(t.id==='tePin') d.pin=t.checked; if(t.name==='teOr') d.orient=t.value; if(t.id==='teTblOne'){ d.tblOne=t.checked?1:0; } if(t.name==='teDurVal'){ d.durVal=t.value; } if(t.name==='teSlaCol'){ d.slaCol=t.value; } if(t.name==='teOrdC'){ d.ordC=t.value; } if(t.name==='teOrdS'){ d.ordS=t.value; re(); } if(t.name==='teKind'){ d.kind=t.value; const sm=t.value==='simple'; s.querySelectorAll('[data-tesec]').forEach(c=>{ c.disabled=(sm&&!SIMPLE_OK.includes(c.dataset.tesec))||!!c.closest('label').title; }); s.querySelectorAll('.simple-note').forEach(n=>n.hidden=!sm); const tl=s.querySelector('#teList'); if(tl) tl.disabled=sm; } if(t.name==='teSChart') d.sChart=t.value; if(t.name==='teSTop') d.sTop=+t.value; if(t.name==='teSTime') d.sTime=t.value; if(t.name==='teTop') d.top=+t.value;
+        if(t.id==='tePin') d.pin=t.checked; if(t.name==='teOr') d.orient=t.value; if(t.id==='teTblOne'){ d.tblOne=t.checked?1:0; } if(t.name==='teDurVal'){ d.durVal=t.value; } if(t.name==='teSlaCol'){ d.slaCol=t.value; } if(t.name==='teOrdC'){ d.ordC=t.value; } if(t.name==='teSplit'){ d.split=t.value; re(); } if(t.name==='teSplitOrd') d.splitOrd=t.value; if(t.dataset.tess){ d.splitSec={...splitSecOf(d),[t.dataset.tess]:t.checked?1:0}; } if(t.name==='teOrdS'){ d.ordS=t.value; re(); } if(t.name==='teKind'){ d.kind=t.value; const sm=t.value==='simple'; s.querySelectorAll('[data-tesec]').forEach(c=>{ c.disabled=(sm&&!SIMPLE_OK.includes(c.dataset.tesec))||!!c.closest('label').title; }); s.querySelectorAll('.simple-note').forEach(n=>n.hidden=!sm); const tl=s.querySelector('#teList'); if(tl) tl.disabled=sm; } if(t.name==='teSChart') d.sChart=t.value; if(t.name==='teSTop') d.sTop=+t.value; if(t.name==='teSTime') d.sTime=t.value; if(t.name==='teTop') d.top=+t.value;
         if(t.id==='teFlt'){ d.showFilters=t.checked?1:0; const fb=s.querySelector('#teFltBox'); if(fb) fb.style.display=t.checked?'grid':'none'; }
         if(t.dataset.fltk){ const O=new Set(d.fltOff||[]); t.checked?O.delete(t.dataset.fltk):O.add(t.dataset.fltk); d.fltOff=[...O]; } if(t.id==='tePii') d.pii=t.checked; if(t.id==='teList') d.list=t.checked; if(t.name==='teLGrp') d.listGrp=t.value; if(t.id==='teLSort') d.listSort=t.value; if(t.id==='teKpiOn') d.sec.kpi=t.checked?1:0;
         if(t.dataset.tesec) secSet(d.sec,t.dataset.tesec,t.checked);
@@ -4827,7 +4856,7 @@ async function buildPdf(list,o){
   const M=MARGIN[o.margin]||26;
   const font=await pdf.embedFont(PDFLib.StandardFonts.Helvetica);
   await withReport(list,{...o,chunk:o.orient==='portrait'?30:22},async el=>{
-    if(o.kind==='simple'){ // التقرير البسيط: صفحة واحدة مثل الصورة
+    if(o.kind==='simple'&&!el.querySelector('.blk[data-brk]')){ // التقرير البسيط: صفحة واحدة مثل الصورة
       busy('جارٍ تجهيز PDF…'); const c=await snap(el,2.5); const img=await pdf.embedJpg(new Uint8Array(await (await canvasBlob(c,'image/jpeg',0.9)).arrayBuffer()));
       const pg=pdf.addPage([W,H]); const s=Math.min((W-2*M)/c.width,(H-2*M)/c.height), w=c.width*s, h=c.height*s; pg.drawImage(img,{x:(W-w)/2,y:H-M-h,width:w,height:h});
       return; }
@@ -4843,6 +4872,7 @@ async function buildPdf(list,o){
       if(flow[i].dataset.cover){ // الغلاف يملأ الصفحة الأولى وحده
         let s=Math.min((W-2*M)/c.width,(H-2*M)/c.height); const w=c.width*s, h=c.height*s; page.drawImage(img,{x:(W-w)/2,y:(H-h)/2,width:w,height:h}); coverPage=page;
         page=pdf.addPage([W,H]); pages.push(page); y=H-M; continue; }
+      if(flow[i].dataset.brk&&y<H-M-1){ page=pdf.addPage([W,H]); pages.push(page); y=H-M; } // v175: صفحة جديدة لكل مركز
       let s=(W-2*M)/c.width, h=c.height*s, w=W-2*M;
       if(h>H-M-bottom){ s=(H-M-bottom)/c.height; h=H-M-bottom; w=c.width*s; }
       if(y-h<bottom){ page=pdf.addPage([W,H]); pages.push(page); y=H-M; }
@@ -6237,13 +6267,13 @@ try{ navigator.storage && navigator.storage.persist && navigator.storage.persist
   setTimeout(()=>recomputeStatus(true),0);
   pageSize=+HOME.pageSize||50;
   if(HOME.defView && HOME.views.some(v=>v[0]===HOME.defView&&v[1])){ view=HOME.defView; document.querySelectorAll('[data-view]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.view===view)); }
-  applyHome(); applySide();
+  applyHome(); applySide(); rtplSeed175();
   { const tick=()=>new Promise(r=>setTimeout(r,0)); try{ await allKeysWarm(); await srtWarm(); excSet(); await tick(); goneSet(); await tick(); }catch(e){ console.error(e); } } // v174: تجهيز على دفعات قبل أول عرض
   renderAll();
   MV_P.then(()=>{ LOG_VER++; try{ refresh(true); }catch(e){ console.error(e); } setTimeout(()=>mvBackfill().catch(e=>console.error(e)),1500); setTimeout(()=>{ try{ renderMvBanner(); }catch(e){} },300);
     // تجهيز مسبق في وقت الفراغ: أول فتح لبلاغ وأول بحث يصبحان فوريين
     const idle=f=>window.requestIdleCallback?requestIdleCallback(f,{timeout:3000}):setTimeout(f,400);
-    [()=>mvIdx(),()=>chunkEach(RECS,r=>callerKey(r)).then(()=>callerIndex()),()=>kwWarm(),()=>roKeys()].forEach((f,i)=>setTimeout(()=>idle(()=>{ try{ f(); }catch(e){} }),600+i*250)); setTimeout(()=>{ clWarm().then(()=>stWarm()); },1800); });
+    [()=>mvIdx(),()=>callerWarm(),()=>kwWarm(),()=>roKeys()].forEach((f,i)=>setTimeout(()=>idle(()=>{ try{ f(); }catch(e){} }),600+i*250)); setTimeout(()=>{ clWarm().then(()=>stWarm()); },1800); });
   renderBackupBanner(); renderViewerBar(); try{ renderHeader(); applyActs(); }catch(e){ console.error(e); }
   try{ const m=sessionStorage.getItem('r937-cp-msg'); if(m){ sessionStorage.removeItem('r937-cp-msg'); setTimeout(()=>toast(m==='cancel'?'أُلغيت تغييرات لوحة التحكم':'لم تُحفظ تغييرات لوحة التحكم السابقة، فأُعيدت الإعدادات كما كانت'),400); } }catch(e){}
 })();
