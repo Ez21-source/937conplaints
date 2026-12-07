@@ -718,7 +718,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 "use strict";
 const SEED = /*__SEED__*/null;
 const VIEWER = /*__VIEWER__*/null;
-const APP_VER = '179';
+const APP_VER = '180';
 // نسخة من نص البرنامج وواجهته كما هي عند التحميل، لإنشاء «نسخة العرض فقط»
 const SELF=(()=>{ try{ const cur=document.currentScript; const g=id=>document.getElementById(id)?.outerHTML||'';
   return {css:document.getElementById('mainCss')?.textContent||'', rcss:document.getElementById('reportCss')?.textContent||'', fcss:document.getElementById('fontEmb')?.textContent||'',
@@ -4914,7 +4914,7 @@ async function buildPptx(list,o,q){
     const sl=pptx.addSlide(); sl.background={color:'FFFFFF'}; sl.addImage({data:url,x:0,y:0,w:W/72,h:H/72}); sl.addNotes(`${o.title||'تقرير البلاغات'} · صفحة ${i+1} من ${pages.length}`);
     await new Promise(r=>setTimeout(r,0)); }
   if(fimg&&fimg.close) fimg.close();
-  busy(T); return await pptx.write({outputType:'blob'});
+  busy(T); const out=await pptx.write({outputType:'arraybuffer'}); return new Blob([out],{type:'application/vnd.openxmlformats-officedocument.presentationml.presentation'}); // v180: نوع PowerPoint الصحيح ليفتح مباشرة
 }
 async function buildPdf(list,o){
   busy('جارٍ تجهيز PDF…');
