@@ -718,7 +718,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 "use strict";
 const SEED = /*__SEED__*/null;
 const VIEWER = /*__VIEWER__*/null;
-const APP_VER = '177';
+const APP_VER = '178';
 // نسخة من نص البرنامج وواجهته كما هي عند التحميل، لإنشاء «نسخة العرض فقط»
 const SELF=(()=>{ try{ const cur=document.currentScript; const g=id=>document.getElementById(id)?.outerHTML||'';
   return {css:document.getElementById('mainCss')?.textContent||'', rcss:document.getElementById('reportCss')?.textContent||'', fcss:document.getElementById('fontEmb')?.textContent||'',
@@ -2337,7 +2337,7 @@ function renderView(){
     v.innerHTML=`<div class="pcard" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:10px"><span class="hint">التقارير:</span><button type="button" class="btn sm ${!tid?'primary':''}" data-rtsel="">الافتراضي</button>${pins.map(t=>`<button type="button" class="btn sm ${tid===t.id?'primary':''}" data-rtsel="${t.id}">📌 ${esc(t.name)}</button>`).join('')}${tid&&!pins.some(t=>t.id===tid)?`<button type="button" class="btn sm primary" data-rtsel="${tid}">${esc(sp.tplName||'')}</button>`:''}<button type="button" class="btn sm ghost" data-rtgo="edit">✎ تعديل</button><button type="button" class="btn sm ghost" data-rtgo="all">📚 النماذج</button></div>
     <div class="pcard" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px"><span class="hint">نوع التقرير:</span><div class="seg"><label><input type="radio" name="rkind" value="full" ${sp.kind!=='simple'?'checked':''}><span>شامل</span></label><label><input type="radio" name="rkind" value="simple" ${sp.kind==='simple'?'checked':''}><span>بسيط (صفحة واحدة)</span></label></div>
       ${sp.kind!=='simple'?`<label style="display:flex;gap:6px;align-items:center;margin-inline-start:8px"><input type="checkbox" name="rsDaily" ${(sp.sec||{}).daily?'checked':''}> الخط الزمني تحت البطاقات</label>`:''}${sp.kind==='simple'||(sp.sec||{}).daily?`<span class="hint" style="margin-inline-start:8px">الرسم:</span><div class="seg"><label><input type="radio" name="rsChart" value="line" ${sp.sChart!=='bar'?'checked':''}><span>خطي</span></label><label><input type="radio" name="rsChart" value="bar" ${sp.sChart==='bar'?'checked':''}><span>أعمدة</span></label></div><span class="hint">الخط الزمني:</span><div class="seg">${TIME_OPTS.map(([v,l])=>`<label><input type="radio" name="rsTime" value="${v}" ${(sp.sTime||'auto')===v?'checked':''}><span>${l}</span></label>`).join('')}</div>${sp.kind==='simple'?`<span class="hint">الجداول:</span><div class="seg">${[5,10,20].map(n=>`<label><input type="radio" name="rsTop" value="${n}" ${(+sp.sTop||10)===n?'checked':''}><span>أعلى ${n}</span></label>`).join('')}</div>`:''}`:''}
-      <span class="hint" style="margin-inline-start:8px">${UPD_LBL}:</span>${updModeSel(updOf(),'data-updm="v"')}<input type="datetime-local" class="inp" id="rpUpd" value="${esc(updOf().v)}" style="width:auto"><button type="button" class="btn sm" data-rtgo="now">الآن</button><span style="flex:1"></span><span class="hint">تصدير:</span><button type="button" class="btn sm" data-rtx="pdf">PDF</button><button type="button" class="btn sm" data-rtx="xlsx">Excel</button><button type="button" class="btn sm" data-rtx="png">صورة</button><button type="button" class="btn sm" data-rtx="html">HTML</button></div>${(sp.cond||[]).length&&condText(sp.cond)?`<p class="hint" style="margin-top:0">يشمل: <b>${esc(condText(sp.cond))}</b> · ${fmt(nC)} بلاغ من ${fmt(filtered.length)}</p>`:''}
+      <span class="hint" style="margin-inline-start:8px">${UPD_LBL}:</span>${updModeSel(updOf(),'data-updm="v"')}<input type="datetime-local" class="inp" id="rpUpd" value="${esc(updOf().v)}" style="width:auto"><button type="button" class="btn sm" data-rtgo="now">الآن</button><span style="flex:1"></span><span class="hint">تصدير:</span><button type="button" class="btn sm" data-rtx="pdf">PDF</button><button type="button" class="btn sm" data-rtx="xlsx">Excel</button><button type="button" class="btn sm" data-rtx="png">صورة</button><button type="button" class="btn sm" data-rtx="html">HTML</button><button type="button" class="btn sm" data-rtx="pptx" title="شريحة لكل صفحة، دقة متوسطة (ملف أصغر)">PowerPoint · متوسطة</button><button type="button" class="btn sm" data-rtx="pptxh" title="شريحة لكل صفحة، دقة عالية للعرض على الشاشات الكبيرة">PowerPoint · عالية</button></div>${(sp.cond||[]).length&&condText(sp.cond)?`<p class="hint" style="margin-top:0">يشمل: <b>${esc(condText(sp.cond))}</b> · ${fmt(nC)} بلاغ من ${fmt(filtered.length)}</p>`:''}
     <div class="preview-scroll"><div id="rpSlot"></div></div><p class="hint" style="margin-top:8px">هذا شكل التقرير للفلاتر الحالية بآخر إعدادات طباعة استخدمتها. غيّر الورق والاتجاه والأقسام من «طباعة وتصدير»، والألوان والشعار والغلاف من <button type="button" class="btn sm" id="expRStyle">🎨 تنسيق التقرير</button></p>`;
     document.getElementById('rpSlot').replaceWith(buildReport(filtered,{...sp,list:nC<=200&&sp.list}));
     return;
@@ -4261,7 +4261,7 @@ function verifyDialog(prefill){
 document.getElementById('btnVerify').addEventListener('click',()=>verifyDialog());
 
 /* ---------- libraries ---------- */
-const LIBS={ jszip:['https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js','JSZip'], pdflib:['https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js','PDFLib'], h2i:['https://cdn.jsdelivr.net/npm/html-to-image@1.11.13/dist/html-to-image.js','htmlToImage'] };
+const LIBS={ jszip:['https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js','JSZip'], pdflib:['https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js','PDFLib'], h2i:['https://cdn.jsdelivr.net/npm/html-to-image@1.11.13/dist/html-to-image.js','htmlToImage'], pptx:['https://cdnjs.cloudflare.com/ajax/libs/PptxGenJS/3.12.0/pptxgen.bundle.js','PptxGenJS'] };
 const libP={};
 function lib(n){ const [src,g]=LIBS[n]; if(window[g]) return Promise.resolve(window[g]); return libP[n]=libP[n]||new Promise((res,rej)=>{ const s=document.createElement('script'); s.src=src; s.onload=()=>res(window[g]); s.onerror=()=>{ delete libP[n]; rej(new Error('تعذر تحميل مكتبة التصدير، تحقق من الاتصال')); }; document.head.appendChild(s); }); }
 
@@ -4841,7 +4841,7 @@ function exportDialog(kind,tplId){
 async function runExport(kind,list,o){
   const nm=`${o&&o.tplName?o.tplName.replace(/[\\/:*?"<>|]/g,'')+'-':''}بلاغات-937-${stamp()}`;
   try{
-    SNAP_FONT=null; if((kind==='pdf'||kind==='png') && o){ const F=rFont(o); if(F.fam!=='plex'){ busy('جارٍ تجهيز الخط…'); await ensureFont(F.fam); SNAP_FONT=await fontEmbedCss(F.fam); busy(null); if(!SNAP_FONT && !RFONTS[F.fam].sys) toast('تعذر تحميل الخط، يحتاج اتصالاً بالإنترنت'); } }
+    SNAP_FONT=null; if((kind==='pdf'||kind==='png'||kind==='pptx'||kind==='pptxh') && o){ const F=rFont(o); if(F.fam!=='plex'){ busy('جارٍ تجهيز الخط…'); await ensureFont(F.fam); SNAP_FONT=await fontEmbedCss(F.fam); busy(null); if(!SNAP_FONT && !RFONTS[F.fam].sys) toast('تعذر تحميل الخط، يحتاج اتصالاً بالإنترنت'); } }
     if(kind==='xlsx'){ busy('جارٍ تجهيز ملف Excel…'); const b=await buildReportXlsx(list,o); busy(null); await saveFile(nm+'.xlsx',b); }
     if(kind==='backup'){ busy('جارٍ تجهيز النسخة الاحتياطية…'); const b=await buildXlsx(list,{pii:true,summary:false,visits:true}); busy(null); const ok=await saveFile(`نسخة-احتياطية-بلاغات-937-${stamp()}.xlsx`,b); if(ok!==false) markBackup(list.length); }
     if(kind==='html'){ const b=buildHtml(list,o); await saveFile(nm+'.html',b); }
@@ -4851,6 +4851,7 @@ async function runExport(kind,list,o){
         const area=el.offsetWidth*el.offsetHeight; if(area>maxA) throw new Error('التقرير أطول من أن يُحفظ صورة واحدة. أخفِ «قائمة البلاغات» أو صدّره PDF.');
         const r=Math.max(1,Math.min(q,Math.sqrt(maxA/Math.max(1,area)))); return canvasBlob(await snap(el,r)); }); busy(null); await saveFile(nm+'.png',b); }
     if(kind==='pdf'){ const b=await buildPdf(list,o); busy(null); await saveFile(nm+'.pdf',b); }
+    if(kind==='pptx'||kind==='pptxh'){ const b=await buildPptx(list,o,kind==='pptxh'?'high':'mid'); busy(null); await saveFile(nm+(kind==='pptxh'?'-عالية':'')+'.pptx',b); }
   }catch(e){ console.error(e); busy(null); toast(e&&e.message?e.message:'تعذر التصدير'); }
   SNAP_FONT=null;
 }
@@ -4876,6 +4877,45 @@ async function withReport(list,o,fn){
 }
 async function snap(node,ratio=2){ const h2i=await lib('h2i'); return h2i.toCanvas(node,{pixelRatio:ratio,backgroundColor:'#ffffff',...(SNAP_FONT?{fontEmbedCSS:SNAP_FONT}:{skipFonts:true}),width:node.offsetWidth,height:node.offsetHeight}); }
 const canvasBlob=(c,type='image/png',q)=>new Promise((res,rej)=>c.toBlob(b=>b?res(b):rej(new Error('تعذر إنشاء الصورة')),type,q));
+// v178: PowerPoint — نفس صفحات PDF، كل صفحة شريحة صورة بدقة متوسطة أو عالية
+async function buildPptx(list,o,q){
+  const HQ=q==='high', SS=HQ?3.6:2, K=HQ?4:2, JQ=HQ?0.92:0.85; const T=HQ?'جارٍ تجهيز PowerPoint بدقة عالية…':'جارٍ تجهيز PowerPoint…';
+  busy(T); const PG=await lib('pptx');
+  let [W,H]=PAPER[o.paper]||PAPER.A4; if(o.orient!=='portrait') [W,H]=[H,W]; const M=MARGIN[o.margin]||26;
+  const pages=[]; const newPage=()=>{ const p={ops:[],cover:false}; pages.push(p); return p; };
+  const jpg=async c=>await canvasBlob(c,'image/jpeg',JQ);
+  let foot=null;
+  await withReport(list,{...o,chunk:o.orient==='portrait'?30:22},async el=>{
+    if(o.kind==='simple'&&!el.querySelector('.blk[data-brk]')){ const c=await snap(el,Math.max(1,Math.min(SS+0.5,Math.sqrt(14e6/Math.max(1,el.offsetWidth*el.offsetHeight))))); const p=newPage(); const s=Math.min((W-2*M)/c.width,(H-2*M)/c.height), w=c.width*s, h=c.height*s; p.ops.push({b:await jpg(c),x:(W-w)/2,t:M,w,h}); p.simple=true; return; }
+    const blocks=[...el.querySelectorAll('.blk')]; const footEl=blocks.find(b=>b.dataset.foot); const flow=blocks.filter(b=>!b.dataset.foot);
+    const fc=await snap(footEl,SS); const fs=(W-2*M)/fc.width, fh=fc.height*fs, bottom=M+fh+6; foot={b:await canvasBlob(fc),fh};
+    let page=newPage(), t=M;
+    for(let i=0;i<flow.length;i++){
+      busy(`${T} ${Math.round(i/flow.length*100)}%`);
+      const c=await snap(flow[i],SS); const b=await jpg(c);
+      if(flow[i].dataset.cover){ const s=Math.min((W-2*M)/c.width,(H-2*M)/c.height), w=c.width*s, h=c.height*s; page.ops.push({b,x:(W-w)/2,t:(H-h)/2,w,h}); page.cover=true; page=newPage(); t=M; continue; }
+      if(flow[i].dataset.brk&&t>M+1){ page=newPage(); t=M; }
+      let s=(W-2*M)/c.width, h=c.height*s, w=W-2*M;
+      if(h>H-M-bottom){ s=(H-M-bottom)/c.height; h=H-M-bottom; w=c.width*s; }
+      if(t+h>H-bottom){ page=newPage(); t=M; }
+      page.ops.push({b,x:(W-w)/2,t,w,h}); t+=h;
+    }
+    if(!page.ops.length&&pages.length>1) pages.pop();
+  });
+  let wm=null; const wmSrc=RSTYLE.wm&&RSTYLE.wm.on&&RSTYLE.wm.data; if(wmSrc){ try{ wm=await createImageBitmap(await (await fetch(wmSrc)).blob()); }catch(e){ console.error(e); } }
+  const fimg=foot?await createImageBitmap(foot.b):null; const numbered=pages.filter(p=>!p.cover&&!p.simple);
+  const pptx=new PG(); pptx.defineLayout({name:'R937',width:W/72,height:H/72}); pptx.layout='R937'; pptx.title=o.title||'تقرير البلاغات'; if(BRAND.preparer) pptx.author=BRAND.preparer; pptx.rtlMode=true;
+  for(let i=0;i<pages.length;i++){ const p=pages[i]; busy(`${T} شريحة ${i+1} من ${pages.length}`);
+    const c=document.createElement('canvas'); c.width=Math.round(W*K); c.height=Math.round(H*K); const g=c.getContext('2d'); g.fillStyle='#fff'; g.fillRect(0,0,c.width,c.height);
+    for(const op of p.ops){ const im=await createImageBitmap(op.b); g.drawImage(im,op.x*K,op.t*K,op.w*K,op.h*K); im.close&&im.close(); }
+    if(wm&&!p.cover){ const ww=W*0.5, wh=wm.height*ww/wm.width; g.globalAlpha=0.9; g.drawImage(wm,(W-ww)/2*K,(H-wh)/2*K,ww*K,wh*K); g.globalAlpha=1; }
+    const n=numbered.indexOf(p); if(fimg&&n>=0){ g.drawImage(fimg,M*K,(H-M-foot.fh)*K,(W-2*M)*K,foot.fh*K); g.fillStyle='#5E6E6B'; g.font=`${8.5*K}px Helvetica,Arial,sans-serif`; g.textAlign='center'; g.fillText(`${n+1} / ${numbered.length}`,W/2*K,(H-M-foot.fh-8)*K); }
+    const url=c.toDataURL('image/jpeg',JQ); c.width=c.height=1;
+    const sl=pptx.addSlide(); sl.background={color:'FFFFFF'}; sl.addImage({data:url,x:0,y:0,w:W/72,h:H/72}); sl.addNotes(`${o.title||'تقرير البلاغات'} · صفحة ${i+1} من ${pages.length}`);
+    await new Promise(r=>setTimeout(r,0)); }
+  if(fimg&&fimg.close) fimg.close();
+  busy(T); return await pptx.write({outputType:'blob'});
+}
 async function buildPdf(list,o){
   busy('جارٍ تجهيز PDF…');
   const PDFLib=await lib('pdflib'); const pdf=await PDFLib.PDFDocument.create();
