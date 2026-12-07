@@ -718,7 +718,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 "use strict";
 const SEED = /*__SEED__*/null;
 const VIEWER = /*__VIEWER__*/null;
-const APP_VER = '180';
+const APP_VER = '181';
 // نسخة من نص البرنامج وواجهته كما هي عند التحميل، لإنشاء «نسخة العرض فقط»
 const SELF=(()=>{ try{ const cur=document.currentScript; const g=id=>document.getElementById(id)?.outerHTML||'';
   return {css:document.getElementById('mainCss')?.textContent||'', rcss:document.getElementById('reportCss')?.textContent||'', fcss:document.getElementById('fontEmb')?.textContent||'',
@@ -2426,7 +2426,7 @@ function monthChartSVG(ms,type,color,Wd,Hh){ const n=ms.length, dense=n>13, two=
   else { const pts=ms.map(([l,v],i)=>`${xs(i)},${y(v)}`).join(' '); g+=`<polygon points="${xs(0)},${H-pb} ${pts} ${xs(n-1)},${H-pb}" fill="${color}" opacity=".10"/><polyline points="${pts}" fill="none" stroke="${color}" stroke-width="${dense?2.2:3}" stroke-linejoin="round" stroke-linecap="round"/>`;
     ms.forEach(([l,v],i)=>{ g+=`<circle cx="${xs(i)}" cy="${y(v)}" r="${nov?0:dense?3:4.5}" fill="#fff" stroke="${color}" stroke-width="${dense?2:2.5}"/>${(dense&&!v)||nov?'':vt(xs(i),y(v)-(rot?6:dense?7:10),v)}`; }); }
   ms.forEach(([l],i)=>{ if(i%step) return; const L=Array.isArray(l)?(step>1?[l[1]]:l):[l]; g+=`<text x="${xs(i)}" y="${H-pb+(dense?16:20)}" text-anchor="middle" font-size="${fl}" fill="#5E6E6B">${esc(L[0])}</text>${L[1]?`<text x="${xs(i)}" y="${H-pb+34}" text-anchor="middle" font-size="${fl-1}" fill="#8A9895">${esc(L[1])}</text>`:''}`; });
-  return `<svg viewBox="0 0 ${Wd} ${H}" style="width:100%;height:auto;display:block" font-family="inherit">${g}</svg>`; }
+  return `<i class="ts-data" hidden data-ts="${esc(JSON.stringify(ms.map(p=>[Array.isArray(p[0])?p[0].join(' '):String(p[0]),+p[1]||0])))}"></i><svg viewBox="0 0 ${Wd} ${H}" style="width:100%;height:auto;display:block" font-family="inherit">${g}</svg>`; }
 function rptTable(list,label,tot,limit){
   const max=list.length?list[0][1]:1; const shown=list.slice(0,limit); const rest=list.slice(limit);
   let rows=shown.map(([v,n],i)=>`<tr><td class="r">${i+1}</td><td>${esc(v||'—')}</td><td class="n">${fmt(n)}</td><td class="p">${pct(n,tot)}</td><td class="bar"><div class="barline"><span style="width:${(n/max*100).toFixed(1)}%"></span></div></td></tr>`).join('');
@@ -4851,7 +4851,7 @@ async function runExport(kind,list,o){
         const area=el.offsetWidth*el.offsetHeight; if(area>maxA) throw new Error('التقرير أطول من أن يُحفظ صورة واحدة. أخفِ «قائمة البلاغات» أو صدّره PDF.');
         const r=Math.max(1,Math.min(q,Math.sqrt(maxA/Math.max(1,area)))); return canvasBlob(await snap(el,r)); }); busy(null); await saveFile(nm+'.png',b); }
     if(kind==='pdf'){ const b=await buildPdf(list,o); busy(null); await saveFile(nm+'.pdf',b); }
-    if(kind==='pptx'||kind==='pptxh'){ const b=await buildPptx(list,o,kind==='pptxh'?'high':'mid'); busy(null); await saveFile(nm+(kind==='pptxh'?'-عالية':'')+'.pptx',b); }
+    if(kind==='pptx'||kind==='pptxh'){ const q=kind==='pptxh'?'high':'mid'; let b; try{ b=await buildPptxN(list,o,q); }catch(e){ console.error(e); toast('تعذر إنشاء العناصر القابلة للتعديل، صُدّر كصور'); b=await buildPptx(list,o,q); } busy(null); await saveFile(nm+(kind==='pptxh'?'-عالية':'')+'.pptx',b); }
   }catch(e){ console.error(e); busy(null); toast(e&&e.message?e.message:'تعذر التصدير'); }
   SNAP_FONT=null;
 }
@@ -4878,6 +4878,52 @@ async function withReport(list,o,fn){
 async function snap(node,ratio=2){ const h2i=await lib('h2i'); return h2i.toCanvas(node,{pixelRatio:ratio,backgroundColor:'#ffffff',...(SNAP_FONT?{fontEmbedCSS:SNAP_FONT}:{skipFonts:true}),width:node.offsetWidth,height:node.offsetHeight}); }
 const canvasBlob=(c,type='image/png',q)=>new Promise((res,rej)=>c.toBlob(b=>b?res(b):rej(new Error('تعذر إنشاء الصورة')),type,q));
 // v178: PowerPoint — نفس صفحات PDF، كل صفحة شريحة صورة بدقة متوسطة أو عالية
+// v181: PowerPoint بعناصر حقيقية — الرسم البياني رسم PowerPoint، والجداول جداول، والبطاقات مربعات نص (تُنسخ وتُعدّل)
+async function buildPptxN(list,o,q){
+  const HQ=q==='high', SS=HQ?3:2, T='جارٍ تجهيز PowerPoint…'; busy(T);
+  const PG=await lib('pptx').catch(()=>lib('pptx2')).catch(()=>lib('pptx3'));
+  const pptx=new PG(); pptx.layout='LAYOUT_WIDE'; pptx.rtlMode=true; pptx.title=o.title||'تقرير البلاغات'; if(BRAND.preparer) pptx.author=BRAND.preparer;
+  const SW=13.333, SH=7.5, MX=0.45, TOP=0.4, BOT=0.5, CW=SW-2*MX, F='Arial', TTL=o.title||'تقرير البلاغات';
+  const hex=c=>{ const m=String(c||'').match(/[\d.]+/g); if(!m||m.length<3) return null; if(m.length>3&&+m[3]===0) return null; return m.slice(0,3).map(x=>Math.round(+x).toString(16).padStart(2,'0')).join('').toUpperCase(); };
+  const tx=e=>(e?(e.innerText||e.textContent||''):'').replace(/\s+/g,' ').trim();
+  let slide=null, y=0, nS=0, ACC='0B6B5D';
+  const newSlide=()=>{ slide=pptx.addSlide(); slide.background={color:'FFFFFF'}; nS++; y=TOP; slide.addText(`${TTL} · ${nS}`,{x:MX,y:SH-0.4,w:CW,h:0.28,fontFace:F,fontSize:9,color:'8A9895',align:'left'}); return slide; };
+  const room=h=>{ if(!slide||y+h>SH-BOT+0.001) newSlide(); };
+  const addImg=async n=>{ if(!n.offsetWidth||!n.offsetHeight) return; const c=await snap(n,SS); let w=CW, h=c.height*w/c.width; if(h>SH-TOP-BOT){ h=SH-TOP-BOT; w=c.width*h/c.height; } room(h); slide.addImage({data:c.toDataURL('image/png'),x:MX+(CW-w)/2,y,w,h}); y+=h+0.15; };
+  const addTitle=(sec,need)=>{ const h4=sec.querySelector(':scope > h4'); if(!h4) return; const sm=h4.querySelector('small'), st=tx(sm), mt=tx(h4).replace(st,'').trim(); room(0.5+Math.min(need||0.5,SH-TOP-BOT-0.5));
+    slide.addText([{text:mt,options:{bold:true,fontSize:15,color:'14213D'}},...(st?[{text:'   '+st,options:{fontSize:10,color:'8A9895'}}]:[])],{x:MX,y,w:CW,h:0.42,fontFace:F,align:'right',rtlMode:true,valign:'middle',margin:0}); y+=0.5; };
+  const addKpis=k=>{ const cards=[...k.querySelectorAll('.rp-kpi')]; if(!cards.length) return; const per=Math.min(4,cards.length), gap=0.15, w=(CW-(per-1)*gap)/per, h=1.2;
+    for(let i=0;i<cards.length;i+=per){ room(h); cards.slice(i,i+per).forEach((cd,j)=>{ const x=MX+CW-(j+1)*w-j*gap, vt=cd.querySelector('.v.t');
+      slide.addText([{text:tx(cd.querySelector('.l')),options:{fontSize:10,color:'5E6E6B',breakLine:true}},{text:tx(cd.querySelector('.v')),options:{fontSize:vt?15:26,bold:true,color:ACC,breakLine:true}},{text:tx(cd.querySelector('.s')),options:{fontSize:9,color:'8A9895'}}],
+        {shape:pptx.ShapeType.roundRect,rectRadius:0.08,x,y,w,h,fill:{color:'F6F8FA'},line:{color:'DCE5E3',width:1},fontFace:F,align:'right',rtlMode:true,valign:'middle',margin:8}); }); y+=h+0.2; } };
+  const addChart=d=>{ if(!d.length) return; const h=Math.min(3.9,SH-TOP-BOT-0.5); room(h); const bar=o.sChart==='bar';
+    slide.addChart(bar?pptx.ChartType.bar:pptx.ChartType.line,[{name:'عدد البلاغات',labels:d.map(p=>p[0]),values:d.map(p=>p[1])}],
+      {x:MX,y,w:CW,h,barDir:'col',catAxisOrientation:'maxMin',showValue:d.length<=40,dataLabelFontSize:9,dataLabelPosition:bar?'outEnd':'t',dataLabelColor:'14213D',catAxisLabelFontFace:F,catAxisLabelFontSize:d.length>20?8:10,valAxisLabelFontSize:8,
+       chartColors:[ACC],lineSize:2,lineDataSymbol:'circle',lineDataSymbolSize:7,showLegend:false,valGridLine:{color:'E6ECEB',size:0.5},catGridLine:{style:'none'},barGapWidthPct:60}); y+=h+0.2; };
+  const addTable=tb=>{ let rows=[...tb.querySelectorAll('tr')].map(tr=>[...tr.children].filter(c=>c.tagName==='TD'||c.tagName==='TH').map(c=>{ const cs=getComputedStyle(c); return {text:tx(c),th:c.tagName==='TH',color:hex(cs.color),bold:+cs.fontWeight>=600,bg:hex(cs.backgroundColor),cs:+c.colSpan||1}; })).filter(r=>r.length);
+    if(!rows.length) return; if(!rows.some(r=>r.some(c=>c.cs>1))){ const n=Math.max(...rows.map(r=>r.length)); const keep=[...Array(n).keys()].filter(i=>rows.some(r=>r[i]&&r[i].text)); rows=rows.map(r=>keep.map(i=>r[i]||{text:''})); }
+    const data=rows.map(r=>r.slice().reverse().map(c=>({text:c.text||'',options:{bold:!!(c.th||c.bold),color:c.color||'14213D',fill:{color:c.bg&&c.bg!=='FFFFFF'?c.bg:(c.th?'F1F5F4':'FFFFFF')},align:'right',...(c.cs>1?{colspan:c.cs}:{})}})));
+    const nR=data.length, small=nR>18, rh=small?0.24:0.3, need=nR*rh;
+    if(need>SH-BOT-y){ if(!slide||y>TOP+1.2||need>SH-TOP-BOT) newSlide(); }
+    slide.addTable(data,{x:MX,y,w:CW,fontFace:F,fontSize:small?8:10,rowH:rh,border:{type:'solid',pt:0.5,color:'DCE5E3'},valign:'middle',margin:0.04,autoPage:need>SH-BOT-y,autoPageRepeatHeader:true,autoPageHeaderRows:1,newSlideStartY:TOP});
+    if(need>SH-BOT-y) slide=null; else y+=need+0.25; };
+  const doNode=async n=>{ if(!n||!n.offsetHeight) return;
+    if(n.matches('.rp-kpis')) return addKpis(n);
+    if(n.matches('.rp-sec')){ const ts=n.querySelector('.ts-data'), tbs=[...n.querySelectorAll('table')];
+      if(ts){ addTitle(n,Math.min(3.9,SH-TOP-BOT-0.5)); return addChart(JSON.parse(ts.dataset.ts||'[]')); }
+      if(tbs.length&&!n.querySelector('svg,canvas,img')){ addTitle(n,Math.min(tbs[0].querySelectorAll('tr').length*0.3,2)); tbs.forEach(addTable); return; }
+      return addImg(n); }
+    if(n.querySelector('.rp-sec,.rp-kpis')){ for(const ch of [...n.children]) await doNode(ch); return; }
+    if(!tx(n)&&!n.querySelector('img,svg,canvas')) return; return addImg(n); };
+  await withReport(list,{...o,chunk:40},async el=>{ const v=el.querySelector('.rp-kpi .v'); if(v) ACC=hex(getComputedStyle(v).color)||ACC;
+    const blocks=[...el.querySelectorAll('.blk')].filter(b=>!b.dataset.foot);
+    for(let i=0;i<blocks.length;i++){ const b=blocks[i]; busy(`${T} ${Math.round(i/blocks.length*100)}%`);
+      if(b.dataset.cover){ newSlide(); await addImg(b); slide=null; continue; }
+      if(b.dataset.brk) slide=null;
+      for(const ch of [...b.children]) await doNode(ch);
+      await new Promise(r=>setTimeout(r,0)); } });
+  busy(T); const out=await pptx.write({outputType:'arraybuffer'}); return new Blob([out],{type:'application/vnd.openxmlformats-officedocument.presentationml.presentation'});
+}
 async function buildPptx(list,o,q){
   const HQ=q==='high', SS=HQ?3.6:2, K=HQ?4:2, JQ=HQ?0.92:0.85; const T=HQ?'جارٍ تجهيز PowerPoint بدقة عالية…':'جارٍ تجهيز PowerPoint…';
   busy(T); const PG=await lib('pptx').catch(()=>lib('pptx2')).catch(()=>lib('pptx3'));
