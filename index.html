@@ -718,7 +718,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 "use strict";
 const SEED = /*__SEED__*/null;
 const VIEWER = /*__VIEWER__*/null;
-const APP_VER = '175';
+const APP_VER = '176';
 // نسخة من نص البرنامج وواجهته كما هي عند التحميل، لإنشاء «نسخة العرض فقط»
 const SELF=(()=>{ try{ const cur=document.currentScript; const g=id=>document.getElementById(id)?.outerHTML||'';
   return {css:document.getElementById('mainCss')?.textContent||'', rcss:document.getElementById('reportCss')?.textContent||'', fcss:document.getElementById('fontEmb')?.textContent||'',
@@ -1002,7 +1002,25 @@ let SOVR=(()=>{ try{ const o=JSON.parse(localStorage.getItem(SOVR_KEY)||'null');
   const m={}; try{ JSON.parse(localStorage.getItem('r937-closers-v1')||'[]').forEach(k=>m[k]='closer'); JSON.parse(localStorage.getItem('r937-staffkeep-v1')||'[]').forEach(k=>m[k]='intent'); }catch(e){} return m; }catch(e){ return {}; } })();
 const saveSovr=()=>{ try{ localStorage.setItem(SOVR_KEY,JSON.stringify(SOVR)); }catch(e){} };
 const ovrOf=g=>SOVR[g.k]||SOVR[g.first+'|'+g.center]||SOVR[g.first]||'';
-const stHidden=g=>STAFF_HIDE.has(g.k)||STAFF_HIDE.has(g.first+'|'+g.center);
+// v176: مشرفو البلاغات — لا يُحسبون موظفين في أي مركز ولا في أي موضع من النص
+const SUP_KEY='r937-supnames-v1', SUPNO_KEY='r937-supno-v1';
+let SUP_NAMES=(()=>{ try{ const v=JSON.parse(localStorage.getItem(SUP_KEY)||'[]'); return Array.isArray(v)?v:[]; }catch(e){ return []; } })();
+let SUP_NO=(()=>{ try{ const v=JSON.parse(localStorage.getItem(SUPNO_KEY)||'[]'); return new Set(Array.isArray(v)?v:[]); }catch(e){ return new Set(); } })();
+let SUP_C=null;
+const saveSup=()=>{ try{ localStorage.setItem(SUP_KEY,JSON.stringify(SUP_NAMES)); localStorage.setItem(SUPNO_KEY,JSON.stringify([...SUP_NO])); }catch(e){} SUP_C=null; };
+const supSet=()=>SUP_C||(SUP_C=new Set(SUP_NAMES.map(x=>nrm(x)).filter(Boolean)));
+function isSup(g){ const S=supSet(); if(!S.size) return false; const f=nrm(g.first), u=nrm(g.full||g.first); if(S.has(u)) return true;
+  if(u.split(' ').length<2){ if(S.has(f)) return true; for(const e of S){ if(e.split(' ')[0]===f) return true; } } return false; }
+// أسماء كاملة تتكرر في 4 مراكز أو أكثر: غالباً مشرفو بلاغات لا موظفو مراكز
+function supCands(){ const m=new Map(); staffIndex().forEach(g=>{ if(STAFF_HIDE.has(g.k)||isSup(g)) return; const u=g.full||g.first, k=nrm(u); if(!k||SUP_NO.has(k)) return;
+    let o=m.get(k); if(!o){ o={name:u,c:new Set(),n:0}; m.set(k,o); } o.c.add(g.center); o.n+=g.recs.length; });
+  return [...m.values()].filter(o=>o.c.size>=4).sort((a,b)=>b.c.size-a.c.size||b.n-a.n).slice(0,20); }
+function supAdd(n){ if(!supSet().has(nrm(n))){ SUP_NAMES.push(n); SUP_C=null; } SUP_NO.delete(nrm(n)); }
+function supDialog(){ dialog({title:'مشرفو البلاغات', html:`<p class="hint" style="margin-top:0">كل اسم هنا لا يُحسب موظفاً في أي مركز ولا في أي موضع من النص، ولا يظهر في صفحة الموظفين ولا في تقاريرهم وتصديرها. اسم في كل سطر. احذف الاسم من القائمة ليعود.</p>
+    <textarea class="inp" id="supList" rows="8" style="width:100%">${esc(SUP_NAMES.join('\n'))}</textarea>${SUP_NO.size?`<p class="hint" style="margin-bottom:0">أسماء اخترت أنها «ليست لمشرفين»: ${fmt(SUP_NO.size)} · <button type="button" class="btn sm ghost" id="supNoClr">إعادة اقتراحها</button></p>`:''}`,
+    actions:[{label:'حفظ',cls:'primary',run:()=>{ const t=document.getElementById('supList'); SUP_NAMES=[...new Set(String(t.value).split(/[\n،,]+/).map(x=>x.trim()).filter(Boolean))]; saveSup(); _empSet=null; refresh(true); toast('حُفظت قائمة مشرفي البلاغات'); }},{label:'إلغاء'}],
+    onOpen:sc=>{ const c=sc.querySelector('#supNoClr'); if(c) c.onclick=()=>{ SUP_NO.clear(); saveSup(); c.parentElement.remove(); }; }}); }
+const stHidden=g=>STAFF_HIDE.has(g.k)||STAFF_HIDE.has(g.first+'|'+g.center)||isSup(g);
 const CAT_L={intent:'الموظف المقصود',closer:'مشرف الإغلاق',fac:'موظف المنشأة',praise:'شكر وثناء'};
 // تصنيف ذكر الموظف في بلاغ معيّن
 function catOf(g,r){ const p=g.pos?.get(r.id)||'mid', o=ovrOf(g);
@@ -2172,10 +2190,13 @@ function renderStaff(v){
     <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span class="hint">الأسماء في «إفادة الضابط» وأعمدة الإفادة</span><div class="seg"><label><input type="radio" name="ssrc" value="fac" ${STAFF_SRC!=='pos'?'checked':''}><span>موظف منشأة</span></label><label><input type="radio" name="ssrc" value="pos" ${STAFF_SRC==='pos'?'checked':''}><span>حسب موضعها مثل الوصف</span></label></div></div>
     <p class="hint" style="margin:0"><b>مشرف الإغلاق</b> = من يكتب اسمه في آخر البلاغ دون صفة وظيفية (مثل «…///نزهه»)، أو اسم من <b>قائمة مشرفي الإغلاق</b> جاء في آخر النص (إذا ذُكر في أوله أو وسطه يُصنَّف كبقية الأسماء). <b>موظف المنشأة</b> = اسم مع صفة جاء في سياق الحل (مثل «تم حلها من قبل الطبيب…») أو في أعمدة الإفادة، أو في عبارات <b>الشكر والثناء</b>. <b>الموظف المقصود</b> = ما سوى ذلك، أي سبب الشكوى. غيّر تصنيف أي اسم من القائمة أمامه. ${CLOSER_NAMES.length?`<button type="button" class="btn sm ghost" id="editClosers">قائمة مشرفي الإغلاق (${fmt(CLOSER_NAMES.length)})</button>`:`<button type="button" class="btn sm ghost" id="editClosers">إضافة أسماء مشرفي الإغلاق</button>`}</p>
     ${Object.keys(SOVR).length?`<div class="chips" style="align-items:center"><span class="hint">تصنيف يدوي (${fmt(Object.keys(SOVR).length)}):</span>${Object.entries(SOVR).map(([k,v])=>`<span class="tag">${esc(k.includes('|')?staffLabel(k):k)} ← ${esc(CAT_L[v]||v)}<button type="button" data-unovr="${esc(k)}" aria-label="إلغاء">×</button></span>`).join('')}</div>`:''}
+    ${(()=>{ const cs=supCands(), n=SUP_NAMES.length; if(!cs.length&&!n) return ''; return `<div class="pcard" style="padding:10px 12px;display:grid;gap:8px;border:1px solid var(--warn)">
+      ${cs.length?`<b style="font-size:13.5px">أسماء تتكرر في مراكز كثيرة — قد تكون لمشرفي البلاغات وليست لموظفين مقصودين</b><div class="chips" style="align-items:center">${cs.map(o=>`<span class="chip" style="gap:6px;padding-inline-end:4px;flex-wrap:wrap">${esc(o.name)} <small>(${fmt(o.c.size)} مركز · ${fmt(o.n)} بلاغ)</small><button type="button" class="btn sm" data-supadd="${esc(o.name)}">مشرف بلاغات</button><button type="button" class="btn sm ghost" data-supno="${esc(o.name)}" title="موظفون حقيقيون بنفس الاسم">ليس مشرفاً</button></span>`).join('')}</div>`:''}
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">${cs.length>1?`<button type="button" class="btn sm primary" data-supall="1">كلهم مشرفو بلاغات (${fmt(cs.length)})</button>`:''}<button type="button" class="btn sm ghost" id="editSup">قائمة مشرفي البلاغات (${fmt(n)})</button><span class="hint">المشرفون لا يُحسبون موظفين في أي مركز ولا في التقارير.</span></div></div>`; })()}
     <div class="stats"><div><b>${fmt(gs.length)}</b><span>موظف مذكور</span></div><div><b>${fmt(ment)}</b><span>شكوى ذُكر فيها موظف</span></div><div><b>${gs[0]?fmt(gs[0].n):'—'}</b><span>أعلى عدد لموظف واحد</span></div></div>
     <p class="hint" style="margin:0">يُحسب فقط ما يقع في «التصنيفات المحسوبة شكوى». تُستخرج الأسماء تلقائياً من «وصف البلاغ» عندما يأتي الاسم بعد لقب مثل الدكتور أو الممرضة أو الموظف. يُجمع الاسم الأول مع المركز، لأن الاسم نفسه في مركزين قد يكون لشخصين مختلفين. قد يفوت الاستخراج بعض الأسماء، وإذا التقط كلمة ليست اسماً استبعدها بزر «ليس اسماً». النتائج تتبع البحث والفلاتر الحالية.</p></div>
   ${gs.length?`<div class="panel" style="margin-top:12px"><div class="tbl-wrap"><table class="rec"><thead><tr><th class="nosort">#</th><th class="nosort">الاسم كما ورد</th><th class="nosort">الصفة</th><th class="nosort">المركز</th><th class="nosort">الشكاوى</th><th class="nosort" title="عدد البلاغات حسب التصنيف">مقصود · إغلاق · منشأة · ثناء</th><th class="nosort">أكثر تصنيف</th><th class="nosort">آخر شكوى</th><th class="nosort"></th></tr></thead><tbody>
-    ${show.map((g,i)=>`<tr data-emp="${esc(g.k)}"><td class="num">${i+1}</td><td class="c"><b>${esc(g.full||g.first)}</b></td><td>${esc(staffTitle(g))}</td><td class="c">${esc(g.center)}</td><td class="num"><span class="cnt">${fmt(g.n)}</span></td><td class="num" style="white-space:nowrap"><span title="الموظف المقصود" style="color:var(--bad);font-weight:600">${fmt(g.pc.intent)}</span> · <span title="مشرف الإغلاق">${fmt(g.pc.closer)}</span> · <span title="موظف المنشأة">${fmt(g.pc.fac)}</span> · <span title="شكر وثناء" style="color:var(--good);font-weight:600">${fmt(g.pc.praise)}</span></td><td class="c">${esc(g.sub)}</td><td class="dt">${esc(fmtDate(g.last_d))}</td><td style="white-space:nowrap"><select class="inp" data-sovr="${esc(g.k)}" style="width:auto;padding:3px 6px;font-size:12px" title="تصنيف هذا الشخص في هذا المركز"><option value="">تلقائي</option>${['intent','fac'].map(c=>`<option value="${c}" ${!isCloserName(g)&&ovrOf(g)===c?'selected':''}>${CAT_L[c]}</option>`).join('')}<option value="closer" ${isCloserName(g)?'selected':''}>مشرف الإغلاق (يُضاف للقائمة)</option></select> <button type="button" class="btn sm ghost" data-staffhide="${esc(g.k)}">ليس اسماً</button></td></tr>`).join('')}
+    ${show.map((g,i)=>`<tr data-emp="${esc(g.k)}"><td class="num">${i+1}</td><td class="c"><b>${esc(g.full||g.first)}</b></td><td>${esc(staffTitle(g))}</td><td class="c">${esc(g.center)}</td><td class="num"><span class="cnt">${fmt(g.n)}</span></td><td class="num" style="white-space:nowrap"><span title="الموظف المقصود" style="color:var(--bad);font-weight:600">${fmt(g.pc.intent)}</span> · <span title="مشرف الإغلاق">${fmt(g.pc.closer)}</span> · <span title="موظف المنشأة">${fmt(g.pc.fac)}</span> · <span title="شكر وثناء" style="color:var(--good);font-weight:600">${fmt(g.pc.praise)}</span></td><td class="c">${esc(g.sub)}</td><td class="dt">${esc(fmtDate(g.last_d))}</td><td style="white-space:nowrap"><select class="inp" data-sovr="${esc(g.k)}" style="width:auto;padding:3px 6px;font-size:12px" title="تصنيف هذا الشخص في هذا المركز"><option value="">تلقائي</option>${['intent','fac'].map(c=>`<option value="${c}" ${!isCloserName(g)&&ovrOf(g)===c?'selected':''}>${CAT_L[c]}</option>`).join('')}<option value="closer" ${isCloserName(g)?'selected':''}>مشرف الإغلاق (يُضاف للقائمة)</option></select> <button type="button" class="btn sm ghost" data-staffhide="${esc(g.k)}">ليس اسماً</button> <button type="button" class="btn sm ghost" data-supadd="${esc(g.full||g.first)}" title="يُستبعد من كل المراكز">مشرف بلاغات</button></td></tr>`).join('')}
   </tbody></table></div><div class="pager"><span>${fmt(gs.length)} موظف · اضغط أي اسم لعرض الشكاوى التي ذُكر فيها</span></div></div>`:`<div class="panel empty" style="margin-top:12px"><b>لا توجد أسماء موظفين</b>بهذا الحد الأدنى ضمن النتائج الحالية.</div>`}${pairsHTML}`;
 }
 function renderClinics(v){
@@ -2652,6 +2673,10 @@ document.addEventListener('click',e=>{
     if(b.dataset.view){ view=b.dataset.view; document.querySelectorAll('[data-view]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.view===view)); renderView(); return; }
     if(b.dataset.pg){ const pages=Math.ceil(filtered.length/pageSize); page={first:0,prev:page-1,next:page+1,last:pages-1}[b.dataset.pg]; renderView(); document.getElementById('view').scrollIntoView({block:'start'}); return; }
     if(b.dataset.staffhide){ STAFF_HIDE.add(b.dataset.staffhide); saveStaffHide(); renderView(); toast('استُبعد من قائمة الموظفين'); return; }
+    if(b.dataset.supadd){ const n=b.dataset.supadd; supAdd(n); saveSup(); _empSet=null; refresh(true); toast(`«${n}» مشرف بلاغات — استُبعد من كل المراكز`); return; }
+    if(b.dataset.supno){ SUP_NO.add(nrm(b.dataset.supno)); saveSup(); renderView(); toast('لن يُقترح هذا الاسم مرة أخرى'); return; }
+    if(b.dataset.supall){ const cs=supCands(); cs.forEach(o=>supAdd(o.name)); saveSup(); _empSet=null; refresh(true); toast(`استُبعد ${fmt(cs.length)} اسم كمشرفي بلاغات`); return; }
+    if(b.id==='editSup'){ supDialog(); return; }
     if(b.id==='editClosers'){ guard(()=>controlPanel('lists')); setTimeout(()=>document.getElementById('clnCard')?.scrollIntoView({block:'start'}),250); return; }
     if(b.id==='editClinics'){ guard(()=>controlPanel('lists')); return; }
     if(b.dataset.alert!==undefined){ const al=document.getElementById('alerts')._al; const a=al&&al[+b.dataset.alert]; if(a) applyAlert(a); return; }
@@ -4091,7 +4116,7 @@ function panelChange(t){
 const SETTINGS_APP='r937-db-settings';
 function settingsSnapshot(){
   return {app:SETTINGS_APP, version:1, exported:nowLocal(), brand:BRAND, schema:schemaSerial(), secmap:SECMAP, clinics:CLINICS,
-    staffHide:[...STAFF_HIDE], staffMin:STAFF_MIN, repeat:RPT, print:PRINT, mask:MASK_ON?1:0, pin:pinHash()||'', backupEvery:BK.every, staffCatEx:STAFF_CAT_EX?[...STAFF_CAT_EX]:null, home:HOME, rules:RULES, status:STAT, sla:SLA, weekStart:WEEK_START, rstyle:RSTYLE, rtpl:RTPL, filters:FCFG, staffOvr:SOVR, staffSrc:STAFF_SRC, staffPos:STAFF_POS, closerNames:CLOSER_NAMES, periods:SPER, ctype:CTYPE, visitsSet:VSET, general:GEN, dur:DUR, fixes:FIX, reopenSet:ROSET, pctD:PCT_D, clu:CLU, exc:EXS, gonerev:GR};
+    staffHide:[...STAFF_HIDE], staffMin:STAFF_MIN, repeat:RPT, print:PRINT, mask:MASK_ON?1:0, pin:pinHash()||'', backupEvery:BK.every, staffCatEx:STAFF_CAT_EX?[...STAFF_CAT_EX]:null, home:HOME, rules:RULES, status:STAT, sla:SLA, weekStart:WEEK_START, rstyle:RSTYLE, rtpl:RTPL, filters:FCFG, staffOvr:SOVR, staffSrc:STAFF_SRC, staffPos:STAFF_POS, closerNames:CLOSER_NAMES, supNames:SUP_NAMES, supNo:[...SUP_NO], periods:SPER, ctype:CTYPE, visitsSet:VSET, general:GEN, dur:DUR, fixes:FIX, reopenSet:ROSET, pctD:PCT_D, clu:CLU, exc:EXS, gonerev:GR};
 }
 function pinnedExport(){ try{ keepPinned(LOG); }catch(e){} return [...PINL].map(id=>{ const r=byId.get(id); return r?{no:r.no,items:PINLOG[id]||[]}:null; }).filter(Boolean); }
 async function exportSettings(){
@@ -4134,6 +4159,7 @@ async function importSettings(file){
         if(s.mask!==undefined){ MASK_ON=!!s.mask; localStorage.setItem(MASK_KEY,MASK_ON?'1':'0'); }
         if(s.home){ HOME=normHome(s.home); saveHome(); pageSize=HOME.pageSize; }
         if(Array.isArray(s.closerNames)){ CLOSER_NAMES=s.closerNames; saveClosers(); }
+        if(Array.isArray(s.supNames)||Array.isArray(s.supNo)){ if(Array.isArray(s.supNames)) SUP_NAMES=s.supNames; if(Array.isArray(s.supNo)) SUP_NO=new Set(s.supNo); saveSup(); }
         if(s.staffOvr&&typeof s.staffOvr==='object'){ SOVR=s.staffOvr; saveSovr(); }
         if(s.staffSrc){ STAFF_SRC=s.staffSrc; localStorage.setItem(SSRC_KEY,STAFF_SRC); staffIdx=null; }
         if(s.filters){ FCFG={list:[],desk:'full',mob:'compact',...s.filters}; saveFcfg(); const ex=document.getElementById('fExtra'); if(ex) ex.dataset.keys=''; }
