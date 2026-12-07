@@ -718,7 +718,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 "use strict";
 const SEED = /*__SEED__*/null;
 const VIEWER = /*__VIEWER__*/null;
-const APP_VER = '176';
+const APP_VER = '177';
 // نسخة من نص البرنامج وواجهته كما هي عند التحميل، لإنشاء «نسخة العرض فقط»
 const SELF=(()=>{ try{ const cur=document.currentScript; const g=id=>document.getElementById(id)?.outerHTML||'';
   return {css:document.getElementById('mainCss')?.textContent||'', rcss:document.getElementById('reportCss')?.textContent||'', fcss:document.getElementById('fontEmb')?.textContent||'',
@@ -2399,7 +2399,8 @@ function monthSeries(list){ const m=new Map(); list.forEach(r=>{ const k=r.date&
   while(y<y2||(y===y2&&mo<=m2)){ const k=`${y}-${String(mo).padStart(2,'0')}`; out.push([k,m.get(k)||0]); mo++; if(mo>12){ mo=1; y++; } }
   const multi=ks[0].slice(0,4)!==ks[ks.length-1].slice(0,4); return out.map(([k,n])=>[AR_MON[+k.slice(5)-1]+(multi?' '+k.slice(2,4):''),n]); }
 // الخط الزمني للتقرير البسيط: تلقائي | أسبوعي | شهري | ربع سنوي | نصف سنوي | سنوي
-const TIME_OPTS=[['auto','تلقائي'],['week','أسبوعي'],['month','شهري'],['quarter','ربع سنوي'],['half','نصف سنوي'],['year','سنوي']];
+// v177: أسماء أوضح — «أيام…» ترسم يوماً بيوم، و«لكل شهر» عموداً لكل شهر
+const TIME_OPTS=[['auto','تلقائي'],['months','لكل شهر'],['week','أيام الأسبوع'],['month','أيام الشهر'],['quarter','أشهر ربع السنة'],['half','أشهر نصف السنة'],['year','أشهر السنة كاملة']];
 const AR_WD=['الأحد','الإثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
 function timeSeries(list,mode){ const ds=list.map(r=>r.date&&String(r.date).slice(0,10)).filter(d=>d&&/^\d{4}-\d{2}-\d{2}$/.test(d)).sort();
   let a=filt.from||ds[0], b=filt.to||ds[ds.length-1]; if(!a||!b) return {unit:'month',pts:[]}; if(a>b) [a,b]=[b,a];
